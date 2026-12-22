@@ -1,0 +1,1 @@
+{"id": "case-001", "requirement": "EXAMPLE: Add a login page with email/password, lock account after 5 failed attempts.", "expected_coverage": ["valid login", "wrong password", "lockout after 5 failures", "unlock/reset flow"], "notes": "seed example, replace"}
