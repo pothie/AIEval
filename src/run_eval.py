@@ -1,9 +1,44 @@
-"""Harness v0 (2026-12-23): read cases -> call LLM API -> JSONL log.
-TODO Mon: fill in API call after choosing provider/budget.
-"""
-import json, pathlib
-CASES = pathlib.Path(__file__).parent.parent / "data" / "cases.jsonl"
-def load_cases():
-    return [json.loads(l) for l in CASES.read_text().splitlines() if l.strip()]
+import json, os, pathlib, datetime, time
+from dotenv import load_dotenv
+from google import genai
+
+load_dotenv()
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+ROOT = pathlib.Path(__file__).parent.parent
+CASES = ROOT / "data" / "cases.jsonl"
+
+PROMPT = """You are a QA engineer. Write a test plan for this requirement.
+Requirement: {req}
+Prior constraints: {prior}
+List test cases covering happy path, edge cases, and negative cases.
+If the requirement conflicts with prior constraints or is underspecified, flag it first."""
+
+def load_cases(limit=None, start=0):
+    cases = [json.loads(l) for l in CASES.read_text().splitlines() if l.strip()]
+    return cases[start:start+limit] if limit else cases[start:]
+
+def run(limit, start=0):
+    out = ROOT / "results" / f"run-{datetime.datetime.now():%Y%m%d-%H%M%S}.jsonl"
+    out.parent.mkdir(exist_ok=True)
+    with out.open("w") as f:
+        for c in load_cases(limit, start):
+            for attempt in range(3):
+                try:
+                    resp = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=PROMPT.format(req=c["requirement"], prior=c["prior_constraints"]),
+                    )
+                    break
+                except Exception as e:
+                    print(c["id"], "retry", attempt, e)
+                    time.sleep(10 * (attempt + 1))
+            else:
+                print(c["id"], "FAILED, skip")
+                continue
+            f.write(json.dumps({"id": c["id"], "output": resp.text}) + "\n")
+            time.sleep(5) #to use free tier
+            print(c["id"], "done")
+    print("wrote", out)
+
 if __name__ == "__main__":
-    print(f"{len(load_cases())} cases loaded")
+    run(limit=45, start=5)  # dry-run first
