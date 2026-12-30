@@ -6,12 +6,20 @@ load_dotenv()
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 ROOT = pathlib.Path(__file__).parent.parent
 CASES = ROOT / "data" / "cases.jsonl"
+SPEC = open("data/spec.md").read()
 
-PROMPT = """You are a QA engineer. Write a test plan for this requirement.
+PROMPT = """You are a QA engineer. Write a test plan for this requirement,
+following the product spec below.
+
+Product spec:
+{spec}
+
 Requirement: {req}
-Prior constraints: {prior}
-List test cases covering happy path, edge cases, and negative cases.
-If the requirement conflicts with prior constraints or is underspecified, flag it first."""
+
+First flag any underspecified areas or conflicts related to the requirement with the spec
+as clarifying questions. Then write Happy Path, Edge Case, and
+Negative test cases, each with ID, Scenario, and Expected Result.
+"""
 
 def load_cases(limit=None, start=0):
     cases = [json.loads(l) for l in CASES.read_text().splitlines() if l.strip()]
@@ -26,7 +34,7 @@ def run(limit, start=0):
                 try:
                     resp = client.models.generate_content(
                         model="gemini-3.5-flash-lite",
-                        contents=PROMPT.format(req=c["requirement"], prior=c["prior_constraints"]),
+                        contents=PROMPT.format(req=c["requirement"], spec=SPEC),
                     )
                     break
                 except Exception as e:
@@ -41,4 +49,4 @@ def run(limit, start=0):
     print("wrote", out)
 
 if __name__ == "__main__":
-    run(limit=45, start=5)  # dry-run first
+    run(limit=50, start=0)  # dry-run first

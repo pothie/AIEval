@@ -34,7 +34,7 @@ def grade(case, output):
     return round(score, 2), checks, violations
 
 cases = {c["id"]: c for c in map(json.loads, (ROOT/"data/cases.jsonl").read_text().splitlines())}
-latest = sorted((ROOT/"results").glob("run-*.jsonl"))[-1]
+latest = sorted((ROOT/"results").glob("run-v2.jsonl"))[-1]
 scores = []
 fails = collections.Counter()
 
